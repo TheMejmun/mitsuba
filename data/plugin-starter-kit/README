@@ -1,1 +1,9 @@
 This is a tiny example on how Mitsuba plugins can be developed outside of the main codebase.
+
+To compile it, copy this directory to a place of your choice and specify the new location
+when running CMake inside the Mitsuba directory:
+
+  cmake -S . -B build -DMTS_EXTERNAL_PLUGINS=/path/to/plugin-starter-kit
+  cmake --build build --target install
+
+Afterwards, the example can be started using the command "mtsutil myutil".

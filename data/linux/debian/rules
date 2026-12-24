@@ -12,11 +12,8 @@ export DH_VERBOSE=1
 clean:
 	dh_testdir
 	dh_testroot
-	cp build/config-linux-gcc.py config.py
-	scons -c
 	rm -f build-stamp configure-stamp
-	rm -Rf .sconsign.dblite .sconf_temp/
-	rm -f config.py config.log
+	rm -Rf build dist
 	dh_clean
 
 configure: 
@@ -24,10 +21,9 @@ configure:
 binary-arch:
 	dh_testdir
 	dh_testroot
-	cp build/config-linux-gcc.py config.py
-	scons -j 2
+	cmake -S . -B build
+	cmake --build build --target install -j 2
 	dh_installdirs
-	dh_auto_install
 	dh_install
 	for pyver in `ls dist/python`; \
 	do \

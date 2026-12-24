@@ -3,8 +3,7 @@
 To compile Mitsuba, you will need a recent C++ compiler (e.g. GCC 5.3+ or
 Visual Studio 2017) and some additional libraries, which Mitsuba uses internally.
 Builds on all supported platforms are done using a unified system
-based on SCons\footnote{Mitsuba's configuration files are written for SCons 2.x. SCons 3 can be used by manually upgrading the relevant configuration files.} (\url{http://www.scons.org}), which is a Python-based
-software construction tool. The exact process is different depending on
+based on CMake (\url{https://cmake.org}), version 3.16 or newer. The exact process is different depending on
 which operating system is used and will be explained in the following subsections.
 
 \subsection{Common steps}
@@ -26,38 +25,35 @@ $\texttt{\$}$ git clone https://github.com/mitsuba-renderer/mitsuba
 \end{shell}
 This should dowload a full copy of the main repository.
 
+\subsubsection{Configuring and compiling Mitsuba}
+Common to all platforms is that Mitsuba is compiled in two steps. First, CMake must be run inside the Mitsuba directory:
+\begin{shell}
+$\texttt{\$}$ cmake -S . -B build
+\end{shell}
+This command detects the compiler and all libraries, and it creates a directory named \code{build}
+for the intermediate files. Optional libraries that could not be found are listed in the output, along with the
+features that depend on them. Afterwards, the following command compiles Mitsuba:
+\begin{shell}
+$\texttt{\$}$ cmake --build build --target install
+\end{shell}
+On Windows, both commands need additional parameters (see \secref{compiling-windows}).
+In the case that you have multiple processors, you might want to parallelize the build by appending \code{-j }\emph{core count}
+to the second command. The resulting binaries are placed into the directory \code{dist} (Linux and Windows)
+or \code{Mitsuba.app} (Mac OS).
+
 \subsubsection{Build configurations}
-Common to all platforms is that a build configuration file must be selected. Several options are
-available on each operating system:
-\paragraph{Linux:}
-On Linux, there are two supported configurations:
+The following configurations are available:
 \begin{description}
-\item[\code{build/config-linux-gcc.py}:] Optimized single precision GCC build. The resulting binaries include debug symbols for convenience, but these can only be used for relatively high-level debugging due to the enabled optimizations.
-\item[\code{build/config-linux-gcc-debug.py}:] Non-optimized single precision GCC build with debug symbols. When compiled with this configuration, Mitsuba
+\item[\code{Release}:] Optimized build, which is the default. On Linux and Mac OS, the resulting binaries include debug symbols for convenience, but these can only be used for relatively high-level debugging due to the enabled optimizations.
+\item[\code{RelWithDebInfo}:] Like \code{Release}, but also includes debug symbols on Windows.
+\item[\code{Debug}:] Non-optimized build with debug symbols. When compiled with this configuration, Mitsuba
 will run extremely slowly. Its main use is to track down elusive bugs.
 \end{description}
-\paragraph{Windows:}
-On Windows, builds can be performed using the Visual Studio 2017\footnote{No other Visual Studio versions are currently supported.}
-compiler.
-\begin{description}
-\item[\code{build/config-win64-\{msvc2017, msvc2017-debug\}.py}:] Create 64 bit binaries using Microsoft Visual C++ version 2017.
-The configurations with the suffix \code{-debug} will include debug symbols in all binaries, which run very slowly.
-\end{description}
-\paragraph{Mac OS:}
-On Mac OS, builds can be performed using the XCode 8 \code{clang-llvm} toolchain.
-It is possible to target MacOS 10.12 (Sierra) as the oldest supported operating system release.
-XCode must be installed along with the supplementary Command Line Tools.
-\begin{description}
-\item[\code{config-macos-10.12-clang-x86\_64.py}:] Creates 64-bit binaries using the \code{clang-llvm} toolchain.
-\end{description}
-Note that the configuration files assume that XCode was
-installed in the \code{/Applications} folder. They must be manually updated
-when this is not the case.
-\subsubsection{Selecting a configuration}
-Having chosen a configuration, copy it to the main directory and rename it to \code{config.py}, e.g.:
+To switch to another configuration, specify it in the first step, e.g.:
 \begin{shell}
-$\texttt{\$}$ cp build/config-linux-gcc.py config.py
+$\texttt{\$}$ cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug
 \end{shell}
+When using Visual Studio, the configuration is chosen in the second step instead (see \secref{compiling-windows}).
 
 \subsection{Compilation flags}
 \label{sec:compiling-flags}
@@ -66,8 +62,11 @@ These usually don't need to be changed, but if you want to compile Mitsuba for s
 to use double precision for internal computations then the following may be useful. Otherwise, you may skip ahead to the subsection
 that covers your operating system.
 
-To change the compilation flags, open the \code{config.py} file that was just copied and look up the \code{CXXFLAG} parameter.
-The following options are available:
+To change the compilation flags, specify them when running CMake, e.g.:
+\begin{shell}
+$\texttt{\$}$ cmake -S . -B build -DSPECTRUM_SAMPLES=30 -DMTS_KD_CONSERVE_MEMORY=ON
+\end{shell}
+They will be remembered when CMake is run again. The following options are available:
 \begin{description}
 \item[\texttt{MTS\_DEBUG}] Enable assertions etc. Usually a good idea, and
 enabled by default (even in release builds).
@@ -78,53 +77,57 @@ for triangle geometry (at the cost of speed). This flag causes Mitsuba to use th
 Moeller-Trumbore triangle intersection method instead of the default Wald
 intersection test, which has an overhead of 48 bytes per triangle.
 Off by default.
-\item[\texttt{MTS\_SSE}]Activate optimized SSE routines. On by default.
-\item[\texttt{MTS\_HAS\_COHERENT\_RT}]Include coherent ray tracing support (depends on \texttt{MTS\_SSE}). This flag is activated by default.
+\item[\texttt{MTS\_SSE}]Activate optimized SSE routines. On by default (when compiling for an x86 processor).
+\item[\texttt{MTS\_HAS\_COHERENT\_RT}]Include coherent ray tracing support (depends on \texttt{MTS\_SSE}). This flag is activated by default,
+unless \texttt{MTS\_KD\_CONSERVE\_MEMORY} is used.
 \item[\texttt{MTS\_DEBUG\_FP}]Generated NaNs and overflows will cause floating point exceptions, which can be caught in a debugger. This is slow and mainly meant as a debugging tool for developers. Off by default.
 \item[\texttt{SPECTRUM\_SAMPLES=}$\langle ..\rangle$]This setting defines the number of spectral samples (in the 368-830 $nm$ range) that are used to render scenes. The default is 3 samples, in which case the renderer automatically turns into an RGB-based system. For high-quality spectral rendering, this should be set to 30 or higher.
 Refer also to \secref{colorspaces}.
-\item[\texttt{SINGLE\_PRECISION}] Do all computation in single precision. This is normally sufficient and therefore used as the default setting.
-\item[\texttt{DOUBLE\_PRECISION}] Do all computation in double precision. This flag is incompatible with
-\texttt{MTS\_SSE}, \texttt{MTS\_HAS\_COHERENT\_RT}, and \texttt{MTS\_DEBUG\_FP}.
+\item[\texttt{DOUBLE\_PRECISION}] Do all computation in double precision. Single precision is normally sufficient
+and therefore used as the default setting. This flag is incompatible with
+\texttt{MTS\_SSE}, \texttt{MTS\_HAS\_COHERENT\_RT}, and \texttt{MTS\_DEBUG\_FP}, which are disabled automatically.
 \item[\texttt{MTS\_GUI\_SOFTWARE\_FALLBACK}]Causes the GUI to use a software
 fallback instead of the hardware-accelerated realtime preview.
 This is useful when the binary will be executed over a remote link using a
 protocol such as RDP (which does not provide the requisite OpenGL features).
+\item[\texttt{MTS\_MARCH=}$\langle ..\rangle$]The instruction set to be used on x86 processors, i.e. the argument of the compiler's \code{-march} flag (Linux and Mac OS only).
+On Linux, the default setting \code{nocona} creates binaries that run on practically all 64 bit processors. To
+optimize them for the current machine, set this to \code{native}.
+\item[\texttt{MTS\_PYTHON\_VERSIONS=}$\langle ..\rangle$]The versions of Python for which bindings should be created, e.g. \code{"2.7;3.6"}.
+By default, this includes all versions up to 3.6 that are installed along with a matching version of Boost.Python.
 \end{description}
-All of the default configurations files located in the \texttt{build} directory use the flags
-\code{SINGLE\_PRECISION}, \code{SPECTRUM\_SAMPLES=3}, \code{MTS\_DEBUG}, \code{MTS\_SSE},
-as well as \code{MTS\_HAS\_COHERENT\_RT}.
+By default, Mitsuba is compiled with the flags \code{MTS\_DEBUG}, \code{MTS\_SSE}, \code{MTS\_HAS\_COHERENT\_RT},
+as well as \code{SPECTRUM\_SAMPLES=3}.
 
 \subsection{Building on Debian or Ubuntu Linux}
 \label{sec:compiling-ubuntu}
 You'll first need to install a number of dependencies. It is assumed here that you are using a
-recent version of Ubuntu Linux (Xenial Xerus / 16.04 LTS or later), hence some of the
+recent version of Ubuntu Linux (Focal Fossa / 20.04 LTS), hence some of the
 package may be named differently if you are using Debian Linux or another Ubuntu version.
 
 First, run
 \begin{shell}
-$\text{\$}$ sudo apt-get install build-essential scons git libpng12-dev
+$\text{\$}$ sudo apt-get install build-essential cmake git libpng-dev
     libjpeg-dev libilmbase-dev libxerces-c-dev libboost-all-dev libopenexr-dev
     libglewmx-dev libxxf86vm-dev libeigen3-dev libfftw3-dev
 \end{shell}
 To get COLLADA support, you will also need to install the \texttt{collada-dom} packages:
 \begin{shell}
-$\text{\$}$ sudo apt-get install libcollada-dom-dev
+$\text{\$}$ sudo apt-get install libcollada-dom2.4-dp-dev
 \end{shell}
 If you want to build the GUI as well, you will need to install the Qt 5 development libraries:
 \begin{shell}
-$\text{\$}$ sudo apt-get install qt5-default libqt5opengl5-dev libqt5xmlpatterns5-dev
+$\text{\$}$ sudo apt-get install qtbase5-dev libqt5opengl5-dev libqt5xmlpatterns5-dev
 \end{shell}
-To start a regular build\footnote{If you have multiple Qt versions installed, you may need to select Qt 5 as the library version by running e.g.: \code{QT\_SELECT=qt5 scons} }, run
+To start a regular build, run
 \begin{shell}
-$\text{\$}$ scons
+$\text{\$}$ cmake -S . -B build
+$\text{\$}$ cmake --build build --target install
 \end{shell}
 inside the Mitsuba directory. In the case that you have multiple processors, you might want to parallelize the
-build by appending \code{-j }\emph{core count} or \code{--parallelize} (uses all available cores) to the \code{scons} command.
-If all goes well, SCons should finish successfully within a few minutes:
-\begin{shell}
-scons: $\texttt{done}$ building targets.
-\end{shell}
+build by appending \code{-j }\emph{core count} to the second command.
+If all goes well, the build should finish successfully within a few minutes.
+
 To run the renderer from the command line, you first have to import it into your shell environment:
 \begin{shell}
 $\text{\$}$ source setpath.sh
@@ -138,21 +141,22 @@ drivers ``pollute'' the OpenGL setup so that the compiled Mitsuba binaries
 can only be used on machines using the same drivers. For this reason, it is
 better to work from a clean boostrapped install.}. This can be done as follows:
 first, install \code{debootstrap} and download the most recent operating system release
-to a subdirectory. The following example is based on Ubuntu 12.04 LTS (``Precise Pangolin''),
+to a subdirectory. The following example is based on Ubuntu 20.04 LTS (``Focal Fossa''),
 but the steps are almost identical for other versions of Ubuntu or Debian Linux.
 \begin{shell}
 $\text{\$}$ sudo apt-get install debootstrap
-$\text{\$}$ sudo debootstrap --arch amd64 precise precise-pristine
+$\text{\$}$ sudo debootstrap --arch amd64 focal focal-pristine
 \end{shell}
 Next, \code{chroot} into the created directory, enable the \code{multiverse} package repository,
 and install the necessary tools for creating package files:
 \begin{shell}
-$\text{\$}$ sudo chroot precise-pristine
-$\text{\$}$ echo "deb http://archive.ubuntu.com/ubuntu precise universe" >> /etc/apt/sources.list
+$\text{\$}$ sudo chroot focal-pristine
+$\text{\$}$ echo "deb http://archive.ubuntu.com/ubuntu focal universe" >> /etc/apt/sources.list
 $\text{\$}$ apt-get update
 $\text{\$}$ apt-get install debhelper dpkg-dev pkg-config
 \end{shell}
 Now, you should be able to set up the remaining dependencies as described in \secref{compiling-ubuntu}.
+You may also have to adapt the package names in \code{data/linux/debian/control} to your distribution.
 Once this is done, check out a copy of Mitsuba to the root directory of the \code{chroot} environment, e.g.
 \begin{shell}
 $\text{\$}$ git clone https://github.com/mitsuba-renderer/mitsuba
@@ -187,22 +191,22 @@ into the \code{/etc/apt/sources.list} file. This setup is convenient for
 distributing a custom Mitsuba build to many Debian or Ubuntu machines running (e.g. to nodes in a rendering cluster).
 \subsection{Building on Fedora Core}
 You'll first need to install a number of dependencies. It is assumed here
-that you are using FC27, hence some of the package may be named differently if you are
-using another version.
+that you are using FC32 (older versions do not provide a sufficiently recent version of CMake), hence some of the
+package may be named differently if you are using another version.
 
 First, run
 \begin{shell}
-$\text{\$}$ sudo yum install git gcc-c++ scons boost-devel qt5-devel qt5-qtxmlpatterns-devel OpenEXR-devel xerces-c-devel python-devel glew-devel libpng-devel libjpeg-devel collada-dom-devel eigen3-devel fftw3-devel
+$\text{\$}$ sudo yum install git gcc-c++ cmake make boost-devel qt5-devel qt5-qtxmlpatterns-devel OpenEXR-devel xerces-c-devel python-devel glew-devel libpng-devel libjpeg-devel collada-dom-devel eigen3-devel fftw3-devel
 \end{shell}
 Afterwards, simply run
 \begin{shell}
-$\text{\$}$ scons
+$\text{\$}$ cmake -S . -B build
+$\text{\$}$ cmake --build build --target install
 \end{shell}
-inside the Mitsuba directory. In the case that you have multiple processors, you might want to parallelize the build by appending \code{-j }\emph{core count} to the command.
-If all goes well, SCons should finish successfully within a few minutes:
-\begin{shell}
-scons: $\texttt{done}$ building targets.
-\end{shell}
+inside the Mitsuba directory. In the case that you have multiple processors, you might want to parallelize the
+build by appending \code{-j }\emph{core count} to the second command.
+If all goes well, the build should finish successfully within a few minutes.
+
 To run the renderer from the command line, you first have to import it into your shell environment:
 \begin{shell}
 $\text{\$}$ source setpath.sh
@@ -230,7 +234,7 @@ After this command finishes, its output can be found in the directory \code{rpmb
 \subsection{Building on Arch Linux}
 You'll first need to install a number of dependencies:
 \begin{shell}
-$\text{\$}$ sudo pacman -S gcc xerces-c glew openexr boost libpng libjpeg qt5 scons git python
+$\text{\$}$ sudo pacman -S gcc xerces-c glew openexr boost libpng libjpeg qt5 cmake make git python
 \end{shell}
 For COLLADA support, you will also have to install the \code{collada-dom}
 library. For this, you can either install the binary package available on
@@ -248,13 +252,13 @@ Mitsuba website and the corresponding \code{PKGBUILD} can be obtained here:
 \url{http://aur.archlinux.org/packages.php?ID=47884}.
 Once all dependencies are taken care of, simply run
 \begin{shell}
-$\text{\$}$ scons
+$\text{\$}$ cmake -S . -B build
+$\text{\$}$ cmake --build build --target install
 \end{shell}
-inside the Mitsuba directory. In the case that you have multiple processors, you might want to parallelize the build by appending \code{-j }\emph{core count} or \code{--parallelize} (uses all available cores) to the command.
-If all goes well, SCons should finish successfully within a few minutes:
-\begin{shell}
-scons: $\texttt{done}$ building targets.
-\end{shell}
+inside the Mitsuba directory. In the case that you have multiple processors, you might want to parallelize the
+build by appending \code{-j }\emph{core count} to the second command.
+If all goes well, the build should finish successfully within a few minutes.
+
 To run the renderer from the command line, you first have to import it into your shell environment:
 \begin{shell}
 $\text{\$}$ source setpath.sh
@@ -275,6 +279,10 @@ $\text{\$}$ makepkg data/linux/arch/mitsuba/PKGBUILD
 %and is located at \code{media-gfx/mitsuba/mitsuba-0.3.0.ebuild}.
 
 \subsection{Building on Windows}
+\label{sec:compiling-windows}
+On Windows, builds can be performed using the Visual Studio 2017\footnote{No other Visual Studio versions are currently supported.}
+compiler.
+
 Compiling Mitsuba's dependencies on Windows is a laborious process; for convenience, there
 is a repository that provides them in precompiled form. To use this repository, clone it
 using Git and rename the directory so that it forms the \code{dependencies} subdirectory
@@ -286,34 +294,24 @@ C:\mitsuba\>git clone https://github.com/mitsuba-renderer/dependencies_win64 dep
 There are a few other things that need to be set up: make sure that your
 installation of Visual Studio is up to date, since Mitsuba binaries created with versions prior to 2017 will not link or crash.
 
-Next, you will need to install Python 2.7.x
-(\url{www.python.org}) and SCons\footnote{Note that on some Windows machines, the SCons
-installer generates a warning about not finding Python in the registry. In this case, you
-can instead run \code{python setup.py install} within the source release of SCons, or install a 32-bit version of Python.}
-(\url{http://www.scons.org}, any 2.x version will do) and ensure that they are contained in the \code{\%PATH\%}
-environment variable so that entering \code{scons} on the command prompt (\code{cmd.exe})
-launches the build system.
+Next, you will need to install CMake and ensure that it is contained in the \code{\%PATH\%}
+environment variable so that entering \code{cmake} on the command prompt (\code{cmd.exe}) works.
 
-Having installed all dependencies, run the ``x64 Native Tools Command Prompt
-for VS \emph{2017}'' from the Start Menu,
-navigate to the Mitsuba directory, and simply run
+Having installed all dependencies, open a command prompt, navigate to the Mitsuba directory, and run
 \begin{shell}
-C:\mitsuba\>scons
+C:\mitsuba\>cmake -S . -B build -G "Visual Studio 15 2017" -A x64 -T host=x64
+C:\mitsuba\>cmake --build build --config Release --target install
 \end{shell}
-In the case that you have multiple processors, you might want to parallelize the build by appending the option \code{-j }\emph{core count} or \code{--parallelize} (uses all available cores) to the \code{scons} command.
+In the case that you have multiple processors, you might want to parallelize the build by appending the option \code{-j }\emph{core count} to the second command.
 
 If all goes well, the build process will finish successfully after a few
 minutes. \emph{Note} that in comparison to the other platforms, you don't have to run the \code{setpath.sh} script at this point.
 All binaries are automatically copied into the \code{dist} directory, and they should be executed directly from there.
 
 \subsubsection{Integration with the Visual Studio interface}
-Basic Visual Studio 2017 integration with support for code completion
-exists for those who develop Mitsuba code on Windows.
-To use the supplied projects, simply double-click on one of the two files \code{build/mitsuba-msvc2017.sln}
-and \code{build/mitsuba-msvc2017.vcxproj}. These Visual Studio projects still internally
-use the SCons-based build system to compile Mitsuba; whatever
-build configuration is selected within Visual Studio will be used to pick a matching
-configuration file from the \texttt{build} directory.
+The first of the above two commands also creates the solution \code{build/mitsuba.sln}, which can
+be used to develop Mitsuba code with support for code completion and debugging. To copy the
+compiled binaries into the \code{dist} directory, build the project named \code{INSTALL}.
 
 \subsection{Building on Mac OS X}
 \vspace{-5mm}
@@ -328,16 +326,19 @@ configuration file from the \texttt{build} directory.
     library.
     It is possible to install it with Homebrew (\url{https://brew.sh/},
     then run \code{brew install collada-dom})
-    and then adding the \code{include} folder paths and library name to \code{config.py}.
-    By default, they should look like this:
-    \begin{python}
-      COLLADAINCLUDE = ['/usr/local/include/collada-dom2.4', '/usr/local/include/collada-dom2.4/1.4']
-      COLLADALIBDIR  = ['/usr/local/Cellar/collada-dom/2.4.4/lib']
-      COLLADALIB     = ['collada-dom2.4-dp']
-    \end{python}
-    \item To build the Mitsuba GUI, you need a working Qt 5 installation.
-    You may install it with Homebrew (\code{brew install qt}) or by downloading
-    the appropriate package from \url{https://qt.io}.
+    and then specifying its location by appending the following parameters when running CMake:\\[1mm]
+    \code{-DColladaDOM\_INCLUDE\_DIR=/usr/local/include/collada-dom2.5}\\
+    \code{-DColladaDOM\_LIBRARY=/usr/local/lib/libcollada-dom2.5-dp.dylib}
+    \item The pre-compiled dependencies only support Intel processors. On a machine with an Apple processor,
+    it is necessary to append the following parameter when running CMake for the first time:\\[1mm]
+    \code{-DCMAKE\_OSX\_ARCHITECTURES=x86\_64}\\[1mm]
+    The compiled version of Mitsuba then runs using Rosetta.
+    \item Recent versions of XCode cannot compile the versions of Eigen and Boost.Python that are part
+    of the pre-compiled dependencies. In this case, install a newer version of Eigen (e.g. using
+    \code{brew install eigen}) and specify its location by appending the following parameter when running CMake:\\[1mm]
+    \code{-DEIGEN3\_INCLUDE\_DIR=/opt/homebrew/include/eigen3}\\[1mm]
+    On a machine with an Intel processor, the location is \code{/usr/local/include/eigen3}.
+    The Python bindings will not be built.
 }
 Compiling Mitsuba's dependencies on Mac OS is a laborious process; for convenience, there
 is a repository that provides them in precompiled form. To use this repository, clone it
@@ -347,16 +348,19 @@ inside the main Mitsuba directory, i.e. run something like
 $\text{\$}$ cd mitsuba
 $\text{\$}$ git clone https://github.com/mitsuba-renderer/dependencies_macos dependencies
 \end{shell}
-You will also need to install SCons (>2.0.0, available at \code{www.scons.org}) and
-a recent release of XCode, including its command-line compilation tools. Next, run
+You will also need to install CMake and
+a recent release of XCode, including its command-line compilation tools. The oldest supported operating system release
+is MacOS 10.12 (Sierra). Recent versions of XCode print a warning about this for every file, which can be avoided
+by choosing a newer release, e.g. using \code{-DCMAKE\_OSX\_DEPLOYMENT\_TARGET=12.0}. This is also necessary
+when creating an XCode project (\code{-G Xcode}). Next, run
 \begin{shell}
-$\text{\$}$ scons
+$\text{\$}$ cmake -S . -B build
+$\text{\$}$ cmake --build build --target install
 \end{shell}
-inside the Mitsuba directory. In the case that you have multiple processors, you might want to parallelize the build by appending \code{-j }\emph{core count} or \code{--parallelize} (uses all available cores) to the command.
-If all goes well, SCons should finish successfully within a few minutes:
-\begin{shell}
-scons: $\texttt{done}$ building targets.
-\end{shell}
+inside the Mitsuba directory. In the case that you have multiple processors, you might want to parallelize the
+build by appending \code{-j }\emph{core count} to the second command.
+If all goes well, the build should finish successfully within a few minutes.
+
 To run the renderer from the command line, you first have to import it into your shell environment:
 \begin{shell}
 $\text{\$}$ source setpath.sh

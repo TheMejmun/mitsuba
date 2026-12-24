@@ -9,7 +9,7 @@ url="http://mitsuba-renderer.org/"
 license=("GPL3")
 arch=("i686" "x86_64")
 depends=("xerces-c" "glew" "openexr" "boost" "libpng" "libjpeg" "qt4" "collada-dom" "fftw")
-makedepends=("mercurial" "scons")
+makedepends=("mercurial" "cmake")
 provides=("mitsuba")
 
 _hgroot="https://mitsuba-renderer.org/repos"
@@ -17,9 +17,8 @@ _hgrepo="mitsuba"
 
 build() {
 	cd ${_hgrepo}
-	cp build/config-linux-gcc.py config.py
-
-	scons --jobs=$[${MAKEFLAGS/-j/} - 1]
+	cmake -S . -B build
+	cmake --build build --target install
 }
 
 package() {

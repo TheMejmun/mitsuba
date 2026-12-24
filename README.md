@@ -13,9 +13,19 @@ The renderer currently runs on Linux, MacOS X and Microsoft Windows and makes us
 
 Mitsuba comes with a command-line interface as well as a graphical frontend to interactively explore scenes. While navigating, a rough preview is shown that becomes increasingly accurate as soon as all movements are stopped. Once a viewpoint has been chosen, a wide range of rendering techniques can be used to generate images, and their parameters can be tuned from within the program.
 
+## Compilation
+
+Mitsuba is compiled using [CMake](https://cmake.org) 3.16 or newer:
+
+    cmake -S . -B build
+    cmake --build build --target install
+
+On Windows, append `-A x64` to the first and `--config Release` to the second command.
+The required libraries and the details for each platform are described in [doc/compiling.tex](doc/compiling.tex). The instructions on the Mitsuba website refer to an older build system and no longer apply.
+
 ## Documentation
 
-For compilation, usage, and a full plugin reference, please see the [official documentation](http://mitsuba-renderer.org/docs.html).
+For usage and a full plugin reference, please see the [official documentation](http://mitsuba-renderer.org/docs.html).
 
 ## Releases and scenes
 

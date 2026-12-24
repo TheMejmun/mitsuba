@@ -2,7 +2,7 @@ Source: mitsuba
 Section: graphics
 Priority: optional
 Maintainer: Wenzel Jakob <wenzel@cs.cornell.edu>
-Build-Depends: debhelper (>= 7), build-essential, scons, qt4-dev-tools,
+Build-Depends: debhelper (>= 7), build-essential, cmake (>= 3.16), qt4-dev-tools,
 	libpng12-dev, libjpeg-dev, libilmbase-dev, libopenexr-dev, 
 	libxerces-c-dev, libboost-dev, libglewmx-dev, libxxf86vm-dev,
 	collada-dom-dev, libboost-system-dev, libboost-filesystem-dev,

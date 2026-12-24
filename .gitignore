@@ -10,22 +10,10 @@ doc/main.pdf
 doc/plugins_generated.tex
 
 # Build-related
-.sconf_temp
-build/release
-build/debug
+/build
 debian
-.sconsign.dblite
-config.py
-config.log
-*.pyc
-
-# MSVC++-related
-build/mitsuba-msvc2017.sdf
-build/mitsuba-msvc2017.suo
-build/mitsuba-msvc2017.vcxproj.user
-build/.vs/**/*
-data/windows/mitsuba_res.res
 dist
+*.pyc
 
 # Debugging history files
 \.gdb_history

@@ -168,13 +168,12 @@ radiance along a ray differential: here, we simply return the stored color
    }
 \end{cpp}
 
-Let's try building the plugin: edit the \code{SConscript} file in the
-\code{integrator} directory, and add the following line before the
-last line containing ''\code{Export('plugins')}'':
-\begin{cpp}
-plugins += env.SharedLibrary('myIntegrator', ['myIntegrator.cpp'])
-\end{cpp}
-After calling, \texttt{scons}, you should be able to use your new integrator
+Let's try building the plugin: edit the \code{CMakeLists.txt} file in the
+\code{integrators} directory, and add the following line:
+\begin{shell}
+mts_add_plugin(myIntegrator myIntegrator.cpp)
+\end{shell}
+After compiling Mitsuba again, you should be able to use your new integrator
 in parallel rendering jobs and you'll get something like this:
 \begin{center}
 \scalebox{.4}{\includegraphics{images/integrator_green.jpg}}
